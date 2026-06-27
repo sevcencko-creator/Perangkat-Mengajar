@@ -1,0 +1,1896 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  BookOpen, Users, Calendar, Award, FileText, ClipboardList, 
+  Settings, UserCheck, Heart, Printer, FileDown, Plus, Trash2, 
+  Edit3, Save, CheckCircle, Info, ChevronRight, Download
+} from 'lucide-react';
+
+export default function App() {
+  // --- IN-MEMORY STATE & LOCAL STORAGE SYNC ---
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedClass, setSelectedClass] = useState('7-A');
+  const [selectedSubject, setSelectedSubject] = useState('Al-Qur\'an Hadis');
+  const [selectedStudentId, setSelectedStudentId] = useState('std-1');
+
+  // Master Data
+  const [classes, setClasses] = useState([
+    { id: '7-A', name: 'Kelas VII-A' },
+    { id: '7-B', name: 'Kelas VII-B' },
+    { id: '8-A', name: 'Kelas VIII-A' },
+    { id: '9-A', name: 'Kelas IX-A' }
+  ]);
+
+  const [subjects, setSubjects] = useState([
+    { id: 'Al-Qur\'an Hadis', name: 'Al-Qur\'an Hadis', hours: 2 },
+    { id: 'Akidah Akhlak', name: 'Akidah Akhlak', hours: 2 },
+    { id: 'Fikih', name: 'Fikih', hours: 2 },
+    { id: 'SKI', name: 'Sejarah Kebudayaan Islam (SKI)', hours: 2 },
+    { id: 'Bahasa Arab', name: 'Bahasa Arab', hours: 3 },
+    { id: 'PPKn', name: 'PPKn', hours: 3 },
+    { id: 'Bahasa Indonesia', name: 'Bahasa Indonesia', hours: 6 },
+    { id: 'Matematika', name: 'Matematika', hours: 5 },
+    { id: 'IPA', name: 'IPA', hours: 5 },
+    { id: 'IPS', name: 'IPS', hours: 4 },
+    { id: 'Bahasa Inggris', name: 'Bahasa Inggris', hours: 4 }
+  ]);
+
+  const [teachers, setTeachers] = useState([
+    { id: 't-1', name: 'H. Ahmad Syukron, S.Ag., M.Pd.I.', nip: '197805122007101002', isHomeroom: true, homeroomClassId: '7-A' },
+    { id: 't-2', name: 'Siti Rahmawati, S.Pd.', nip: '198503152012122001', isHomeroom: false, homeroomClassId: '' }
+  ]);
+
+  const [students, setStudents] = useState([
+    { id: 'std-1', name: 'Muhammad Al-Fatih', nis: '121232010001', classId: '7-A' },
+    { id: 'std-2', name: 'Aisyah Humaira', nis: '121232010002', classId: '7-A' },
+    { id: 'std-3', name: 'Zahra Salsabila', nis: '121232010003', classId: '7-A' },
+    { id: 'std-4', name: 'Abdurrahman Wahid', nis: '121232010004', classId: '7-A' },
+    { id: 'std-5', name: 'Siti Aminah', nis: '121232010005', classId: '7-A' },
+    { id: 'std-6', name: 'Fatih Al-Banjari', nis: '121232010006', classId: '7-B' }
+  ]);
+
+  // Form states for adding new master data
+  const [newStudent, setNewStudent] = useState({ name: '', nis: '', classId: '7-A' });
+  const [newSubject, setNewSubject] = useState({ name: '', hours: 2 });
+  const [newTeacher, setNewTeacher] = useState({ name: '', nip: '', isHomeroom: false, homeroomClassId: '' });
+
+  // Jurnal Mengajar
+  const [journals, setJournals] = useState([
+    { id: 'j-1', date: '2026-07-20', classId: '7-A', subjectId: 'Al-Qur\'an Hadis', topic: 'Hukum Mad Thabi\'i', activity: 'Membaca QS. Al-Fatihah & mengidentifikasi Mad Thabi\'i', notes: 'Siswa antusias, 2 anak perlu bimbingan tajwid tambahan.' },
+    { id: 'j-2', date: '2026-07-21', classId: '7-A', subjectId: 'Akidah Akhlak', topic: 'Sifat Wajib Allah', activity: 'Diskusi kelompok mengenai bukti adanya Allah SWT', notes: 'Berjalan lancar, diskusi aktif.' }
+  ]);
+  const [newJournal, setNewJournal] = useState({ date: new Date().toISOString().split('T')[0], classId: '7-A', subjectId: 'Al-Qur\'an Hadis', topic: '', activity: '', notes: '' });
+
+  // Agenda Mengajar
+  const [agendas, setAgendas] = useState([
+    { id: 'a-1', day: 'Senin', date: '2026-07-20', classId: '7-A', hour: '07:30 - 09:00', subjectId: 'Al-Qur\'an Hadis', topic: 'Hukum Mad Thabi\'i', attendanceSummary: 'Hadir: 4, Sakit: 1, Izin: 0, Alfa: 0' }
+  ]);
+  const [newAgenda, setNewAgenda] = useState({ day: 'Senin', date: new Date().toISOString().split('T')[0], classId: '7-A', hour: '07:30 - 09:00', subjectId: 'Al-Qur\'an Hadis', topic: '', attendanceSummary: '' });
+
+  // Absensi & Pertemuan (Daftar Hadir per Pertemuan)
+  const [meetings, setMeetings] = useState([
+    { id: 'meet-1', date: '2026-07-20', classId: '7-A', subjectId: 'Al-Qur\'an Hadis', meetingNo: 1, attendance: { 'std-1': 'H', 'std-2': 'H', 'std-3': 'S', 'std-4': 'H', 'std-5': 'H' } },
+    { id: 'meet-2', date: '2026-07-27', classId: '7-A', subjectId: 'Al-Qur\'an Hadis', meetingNo: 2, attendance: { 'std-1': 'H', 'std-2': 'I', 'std-3': 'H', 'std-4': 'H', 'std-5': 'H' } }
+  ]);
+  const [currentMeetingNo, setCurrentMeetingNo] = useState(3);
+  const [currentMeetingDate, setCurrentMeetingDate] = useState(new Date().toISOString().split('T')[0]);
+  const [tempAttendance, setTempAttendance] = useState({});
+
+  // Penilaian Formatif (materi, f1, f2, f3, f4 per pertemuan/materi)
+  const [formativeGrades, setFormativeGrades] = useState([
+    { id: 'f-1', studentId: 'std-1', subjectId: 'Al-Qur\'an Hadis', material: 'Mad Thabi\'i', f1: 85, f2: 90, f3: 88, f4: 92 },
+    { id: 'f-2', studentId: 'std-2', subjectId: 'Al-Qur\'an Hadis', material: 'Mad Thabi\'i', f1: 78, f2: 80, f3: 82, f4: 85 },
+    { id: 'f-3', studentId: 'std-3', subjectId: 'Al-Qur\'an Hadis', material: 'Mad Thabi\'i', f1: 90, f2: 92, f3: 95, f4: 94 },
+    { id: 'f-4', studentId: 'std-4', subjectId: 'Al-Qur\'an Hadis', material: 'Mad Thabi\'i', f1: 70, f2: 75, f3: 72, f4: 80 },
+    { id: 'f-5', studentId: 'std-5', subjectId: 'Al-Qur\'an Hadis', material: 'Mad Thabi\'i', f1: 88, f2: 85, f3: 87, f4: 89 }
+  ]);
+  const [newFormative, setNewFormative] = useState({ material: 'Mad Thabi\'i', grades: {} });
+
+  // Penilaian Sumatif (s1, s2, s3), Tengah Semester (PTS), Akhir Semester (PAS)
+  const [sumativeGrades, setSumativeGrades] = useState([
+    { studentId: 'std-1', subjectId: 'Al-Qur\'an Hadis', s1: 85, s2: 88, s3: 90, pts: 85, pas: 87 },
+    { studentId: 'std-2', subjectId: 'Al-Qur\'an Hadis', s1: 80, s2: 78, s3: 82, pts: 80, pas: 80 },
+    { studentId: 'std-3', subjectId: 'Al-Qur\'an Hadis', s1: 92, s2: 90, s3: 94, pts: 92, pas: 95 },
+    { studentId: 'std-4', subjectId: 'Al-Qur\'an Hadis', s1: 75, s2: 72, s3: 78, pts: 70, pas: 75 },
+    { studentId: 'std-5', subjectId: 'Al-Qur\'an Hadis', s1: 85, s2: 87, s3: 88, pts: 84, pas: 86 }
+  ]);
+
+  // Catatan Sikap (Spiritual & Sosial: SB, B, C, K)
+  const [attitudeGrades, setAttitudeGrades] = useState([
+    { studentId: 'std-1', spiritual: 'SB', social: 'SB', notes: 'Sangat baik dalam ibadah harian serta menunjukkan rasa solidaritas yang tinggi terhadap teman sejawat.' },
+    { studentId: 'std-2', spiritual: 'B', social: 'SB', notes: 'Aktif beribadah serta ramah dan senang membantu sesama.' },
+    { studentId: 'std-3', spiritual: 'SB', social: 'B', notes: 'Konsisten taat beribadah dan bersikap sopan santun kepada bapak/ibu guru.' },
+    { studentId: 'std-4', spiritual: 'B', social: 'B', notes: 'Menunjukkan kedisiplinan yang baik dan rajin mengikuti shalat berjamaah.' },
+    { studentId: 'std-5', spiritual: 'B', social: 'B', notes: 'Menjaga tutur kata dengan baik serta kooperatif dalam tugas kelompok.' }
+  ]);
+
+  // Kokurikuler: 8 Profil Lulusan & 5 Panca Cinta (skala 1-100)
+  // 8 Profil: Berakhlak Mulia, Berilmu, Berpikir Kritis, Kreatif, Demokratis, Kebangsaan, Peduli Lingkungan, Kepemimpinan
+  // Panca Cinta: Cinta Allah, Cinta Orangtua/Guru, Cinta Sesama, Cinta Tanah Air, Cinta Ilmu
+  const [cocurricularGrades, setCocurricularGrades] = useState([
+    { 
+      studentId: 'std-1', 
+      profiles: { p1: 88, p2: 85, p3: 90, p4: 87, p5: 85, p6: 92, p7: 86, p8: 89 },
+      pancaCinta: { pc1: 95, pc2: 92, pc3: 90, pc4: 88, pc5: 91 },
+      projectTheme: 'Pengelolaan Sampah Organik Madrasah',
+      notes: 'Siswa menunjukkan kepemimpinan yang tangguh dan menjunjung tinggi kecintaan terhadap kelestarian lingkungan madrasah.'
+    },
+    { 
+      studentId: 'std-2', 
+      profiles: { p1: 90, p2: 82, p3: 85, p4: 88, p5: 87, p6: 85, p7: 90, p8: 82 },
+      pancaCinta: { pc1: 92, pc2: 95, pc3: 91, pc4: 86, pc5: 87 },
+      projectTheme: 'Pengelolaan Sampah Organik Madrasah',
+      notes: 'Aktif merancang kerajinan dari bahan daur ulang, memiliki adab yang luhur kepada pendidik.'
+    }
+  ]);
+
+  // Catatan Wali Kelas (Absensi Semester, Catatan, Status Kenaikan)
+  const [homeroomNotes, setHomeroomNotes] = useState([
+    { studentId: 'std-1', sakit: 1, izin: 0, alfa: 0, notes: 'Pertahankan prestasimu, jadilah teladan yang baik bagi teman-temanmu di madrasah.', status: 'Naik Kelas' },
+    { studentId: 'std-2', sakit: 0, izin: 1, alfa: 0, notes: 'Selamat! Tingkatkan terus belajar mandiri di rumah agar prestasimu makin gemilang.', status: 'Naik Kelas' },
+    { studentId: 'std-3', sakit: 2, izin: 0, alfa: 0, notes: 'Ananda memiliki bakat yang bagus di bidang hafalan Al-Qur\'an, terus asah muraja\'ah ya.', status: 'Naik Kelas' },
+    { studentId: 'std-4', sakit: 0, izin: 0, alfa: 0, notes: 'Kurangi bercanda saat jam pelajaran berlangsung, perbanyak fokus belajar.', status: 'Naik Kelas' },
+    { studentId: 'std-5', sakit: 0, izin: 0, alfa: 0, notes: 'Pertahankan ketekunan belajarmu, akhlakmu sangat terpuji.', status: 'Naik Kelas' }
+  ]);
+
+  // Notification Toast Helper
+  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const triggerToast = (message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => setToast({ show: false, message: '', type: 'success' }), 3000);
+  };
+
+  // Pre-populate temp attendance with default 'H' (Hadir)
+  useEffect(() => {
+    const classStudents = students.filter(s => s.classId === selectedClass);
+    const initialAttendance = {};
+    classStudents.forEach(s => {
+      initialAttendance[s.id] = 'H';
+    });
+    setTempAttendance(initialAttendance);
+  }, [selectedClass, students]);
+
+  // Save/Load Master Data on Load
+  useEffect(() => {
+    const savedStudents = localStorage.getItem('mts_students');
+    const savedSubjects = localStorage.getItem('mts_subjects');
+    const savedTeachers = localStorage.getItem('mts_teachers');
+    const savedJournals = localStorage.getItem('mts_journals');
+    const savedAgendas = localStorage.getItem('mts_agendas');
+    const savedMeetings = localStorage.getItem('mts_meetings');
+    const savedFormatives = localStorage.getItem('mts_formatives');
+    const savedSumatives = localStorage.getItem('mts_sumatives');
+    const savedAttitude = localStorage.getItem('mts_attitude');
+    const savedCocu = localStorage.getItem('mts_cocu');
+    const savedHomeroom = localStorage.getItem('mts_homeroom');
+
+    if (savedStudents) setStudents(JSON.parse(savedStudents));
+    if (savedSubjects) setSubjects(JSON.parse(savedSubjects));
+    if (savedTeachers) setTeachers(JSON.parse(savedTeachers));
+    if (savedJournals) setJournals(JSON.parse(savedJournals));
+    if (savedAgendas) setAgendas(JSON.parse(savedAgendas));
+    if (savedMeetings) setMeetings(JSON.parse(savedMeetings));
+    if (savedFormatives) setFormativeGrades(JSON.parse(savedFormatives));
+    if (savedSumatives) setSumativeGrades(JSON.parse(savedSumatives));
+    if (savedAttitude) setAttitudeGrades(JSON.parse(savedAttitude));
+    if (savedCocu) setCocurricularGrades(JSON.parse(savedCocu));
+    if (savedHomeroom) setHomeroomNotes(JSON.parse(savedHomeroom));
+  }, []);
+
+  const saveAllToLocalStorage = () => {
+    localStorage.setItem('mts_students', JSON.stringify(students));
+    localStorage.setItem('mts_subjects', JSON.stringify(subjects));
+    localStorage.setItem('mts_teachers', JSON.stringify(teachers));
+    localStorage.setItem('mts_journals', JSON.stringify(journals));
+    localStorage.setItem('mts_agendas', JSON.stringify(agendas));
+    localStorage.setItem('mts_meetings', JSON.stringify(meetings));
+    localStorage.setItem('mts_formatives', JSON.stringify(formativeGrades));
+    localStorage.setItem('mts_sumatives', JSON.stringify(sumativeGrades));
+    localStorage.setItem('mts_attitude', JSON.stringify(attitudeGrades));
+    localStorage.setItem('mts_cocu', JSON.stringify(cocurricularGrades));
+    localStorage.setItem('mts_homeroom', JSON.stringify(homeroomNotes));
+    triggerToast('Seluruh data berhasil disinkronkan ke penyimpanan lokal!');
+  };
+
+  // --- ADD / DELETE LOGIC ---
+  const handleAddStudent = (e) => {
+    e.preventDefault();
+    if (!newStudent.name || !newStudent.nis) return triggerToast('Nama dan NIS tidak boleh kosong!', 'error');
+    const created = { id: 'std-' + Date.now(), ...newStudent };
+    setStudents([...students, created]);
+    setNewStudent({ name: '', nis: '', classId: selectedClass });
+    triggerToast(`Siswa ${created.name} berhasil ditambahkan!`);
+  };
+
+  const handleDeleteStudent = (id) => {
+    setStudents(students.filter(s => s.id !== id));
+    triggerToast('Siswa berhasil dihapus.');
+  };
+
+  const handleAddSubject = (e) => {
+    e.preventDefault();
+    if (!newSubject.name) return triggerToast('Nama mata pelajaran wajib diisi!', 'error');
+    const created = { id: newSubject.name, ...newSubject };
+    setSubjects([...subjects, created]);
+    setNewSubject({ name: '', hours: 2 });
+    triggerToast(`Mata Pelajaran ${created.name} ditambahkan!`);
+  };
+
+  const handleAddTeacher = (e) => {
+    e.preventDefault();
+    if (!newTeacher.name) return triggerToast('Nama Guru wajib diisi!', 'error');
+    const created = { id: 't-' + Date.now(), ...newTeacher };
+    setTeachers([...teachers, created]);
+    setNewTeacher({ name: '', nip: '', isHomeroom: false, homeroomClassId: '' });
+    triggerToast(`Guru ${created.name} ditambahkan!`);
+  };
+
+  const handleAddJournal = (e) => {
+    e.preventDefault();
+    if (!newJournal.topic || !newJournal.activity) return triggerToast('Isi pokok bahasan dan aktivitas!', 'error');
+    const created = { id: 'j-' + Date.now(), ...newJournal };
+    setJournals([created, ...journals]);
+    setNewJournal({ date: new Date().toISOString().split('T')[0], classId: selectedClass, subjectId: selectedSubject, topic: '', activity: '', notes: '' });
+    triggerToast('Jurnal mengajar harian berhasil disimpan!');
+  };
+
+  const handleAddAgenda = (e) => {
+    e.preventDefault();
+    if (!newAgenda.topic) return triggerToast('Pokok bahasan agenda belum diisi!', 'error');
+    const created = { id: 'a-' + Date.now(), ...newAgenda };
+    setAgendas([created, ...agendas]);
+    setNewAgenda({ day: 'Senin', date: new Date().toISOString().split('T')[0], classId: selectedClass, hour: '07:30 - 09:00', subjectId: selectedSubject, topic: '', attendanceSummary: '' });
+    triggerToast('Agenda mengajar berhasil disimpan!');
+  };
+
+  const handleSaveAttendance = () => {
+    const classStudents = students.filter(s => s.classId === selectedClass);
+    const attendanceRecord = {};
+    classStudents.forEach(s => {
+      attendanceRecord[s.id] = tempAttendance[s.id] || 'H';
+    });
+
+    const newMeeting = {
+      id: 'meet-' + Date.now(),
+      date: currentMeetingDate,
+      classId: selectedClass,
+      subjectId: selectedSubject,
+      meetingNo: Number(currentMeetingNo),
+      attendance: attendanceRecord
+    };
+
+    setMeetings([...meetings, newMeeting]);
+    setCurrentMeetingNo(prev => Number(prev) + 1);
+    triggerToast(`Presensi pertemuan ke-${currentMeetingNo} berhasil disimpan!`);
+  };
+
+  const handleUpdateFormative = (studentId, field, val) => {
+    const numVal = val === '' ? '' : Number(val);
+    const existingIndex = formativeGrades.findIndex(g => g.studentId === studentId && g.subjectId === selectedSubject);
+    
+    if (existingIndex > -1) {
+      const updated = [...formativeGrades];
+      updated[existingIndex][field] = numVal;
+      setFormativeGrades(updated);
+    } else {
+      const newGrade = {
+        id: 'f-' + Date.now(),
+        studentId,
+        subjectId: selectedSubject,
+        material: 'Materi Utama',
+        f1: field === 'f1' ? numVal : 0,
+        f2: field === 'f2' ? numVal : 0,
+        f3: field === 'f3' ? numVal : 0,
+        f4: field === 'f4' ? numVal : 0,
+      };
+      setFormativeGrades([...formativeGrades, newGrade]);
+    }
+  };
+
+  const handleUpdateSumative = (studentId, field, val) => {
+    const numVal = val === '' ? '' : Number(val);
+    const existingIndex = sumativeGrades.findIndex(g => g.studentId === studentId && g.subjectId === selectedSubject);
+
+    if (existingIndex > -1) {
+      const updated = [...sumativeGrades];
+      updated[existingIndex][field] = numVal;
+      setSumativeGrades(updated);
+    } else {
+      const newGrade = {
+        studentId,
+        subjectId: selectedSubject,
+        s1: field === 's1' ? numVal : 0,
+        s2: field === 's2' ? numVal : 0,
+        s3: field === 's3' ? numVal : 0,
+        pts: field === 'pts' ? numVal : 0,
+        pas: field === 'pas' ? numVal : 0
+      };
+      setSumativeGrades([...sumativeGrades, newGrade]);
+    }
+  };
+
+  const handleUpdateAttitude = (studentId, field, val) => {
+    const existingIndex = attitudeGrades.findIndex(g => g.studentId === studentId);
+    if (existingIndex > -1) {
+      const updated = [...attitudeGrades];
+      updated[existingIndex][field] = val;
+      setAttitudeGrades(updated);
+    } else {
+      const newAtt = {
+        studentId,
+        spiritual: field === 'spiritual' ? val : 'B',
+        social: field === 'social' ? val : 'B',
+        notes: field === 'notes' ? val : ''
+      };
+      setAttitudeGrades([...attitudeGrades, newAtt]);
+    }
+  };
+
+  const handleUpdateCocu = (studentId, dimension, key, val) => {
+    const numVal = Number(val);
+    const existingIndex = cocurricularGrades.findIndex(g => g.studentId === studentId);
+
+    if (existingIndex > -1) {
+      const updated = [...cocurricularGrades];
+      if (dimension === 'profiles') {
+        updated[existingIndex].profiles[key] = numVal;
+      } else if (dimension === 'pancaCinta') {
+        updated[existingIndex].pancaCinta[key] = numVal;
+      } else {
+        updated[existingIndex][key] = val; // for notes or theme
+      }
+      setCocurricularGrades(updated);
+    } else {
+      const initialProfiles = { p1: 80, p2: 80, p3: 80, p4: 80, p5: 80, p6: 80, p7: 80, p8: 80 };
+      const initialPancaCinta = { pc1: 80, pc2: 80, pc3: 80, pc4: 80, pc5: 80 };
+      if (dimension === 'profiles') initialProfiles[key] = numVal;
+      if (dimension === 'pancaCinta') initialPancaCinta[key] = numVal;
+
+      const newCocu = {
+        studentId,
+        profiles: initialProfiles,
+        pancaCinta: initialPancaCinta,
+        projectTheme: dimension === 'projectTheme' ? val : 'Proyek Kokurikuler Utama',
+        notes: dimension === 'notes' ? val : ''
+      };
+      setCocurricularGrades([...cocurricularGrades, newCocu]);
+    }
+  };
+
+  const handleUpdateHomeroom = (studentId, field, val) => {
+    const existingIndex = homeroomNotes.findIndex(g => g.studentId === studentId);
+    const updatedVal = (field === 'sakit' || field === 'izin' || field === 'alfa') ? Number(val) : val;
+
+    if (existingIndex > -1) {
+      const updated = [...homeroomNotes];
+      updated[existingIndex][field] = updatedVal;
+      setHomeroomNotes(updated);
+    } else {
+      const newHr = {
+        studentId,
+        sakit: field === 'sakit' ? updatedVal : 0,
+        izin: field === 'izin' ? updatedVal : 0,
+        alfa: field === 'alfa' ? updatedVal : 0,
+        notes: field === 'notes' ? updatedVal : '',
+        status: field === 'status' ? updatedVal : 'Naik Kelas'
+      };
+      setHomeroomNotes([...homeroomNotes, newHr]);
+    }
+  };
+
+
+  // --- COMPUTED VALUES & REKAP ---
+  const activeStudents = students.filter(s => s.classId === selectedClass);
+  const activeHomeroomTeacher = teachers.find(t => t.isHomeroom && t.homeroomClassId === selectedClass);
+
+  // Rekap Absensi
+  const getStudentAttendanceRecap = (studentId) => {
+    const classMeetings = meetings.filter(m => m.classId === selectedClass);
+    let H = 0, S = 0, I = 0, A = 0;
+    classMeetings.forEach(m => {
+      const status = m.attendance[studentId];
+      if (status === 'H') H++;
+      else if (status === 'S') S++;
+      else if (status === 'I') I++;
+      else if (status === 'A') A++;
+    });
+    return { H, S, I, A, total: classMeetings.length };
+  };
+
+  // Formative average calculator
+  const getFormativeAverage = (studentId, subjectId) => {
+    const record = formativeGrades.find(g => g.studentId === studentId && g.subjectId === subjectId);
+    if (!record) return 0;
+    const scores = [record.f1, record.f2, record.f3, record.f4].filter(v => typeof v === 'number' && v !== '');
+    if (scores.length === 0) return 0;
+    return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  };
+
+  // Sumative average calculator
+  const getSumativeAverage = (studentId, subjectId) => {
+    const record = sumativeGrades.find(g => g.studentId === studentId && g.subjectId === subjectId);
+    if (!record) return 0;
+    const scores = [record.s1, record.s2, record.s3].filter(v => typeof v === 'number' && v !== '');
+    if (scores.length === 0) return 0;
+    return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  };
+
+  // Final grade calculation: Formative (40%) + Sumative Avg (30%) + PTS (15%) + PAS (15%)
+  const calculateFinalGrade = (studentId, subjectId) => {
+    const formAvg = getFormativeAverage(studentId, subjectId);
+    const sumAvg = getSumativeAverage(studentId, subjectId);
+    const sGrade = sumativeGrades.find(g => g.studentId === studentId && g.subjectId === subjectId);
+    const pts = sGrade?.pts || 0;
+    const pas = sGrade?.pas || 0;
+    
+    return Math.round((formAvg * 0.4) + (sumAvg * 0.3) + (pts * 0.15) + (pas * 0.15));
+  };
+
+  // Predicate letter based on grade
+  const getPredicate = (score) => {
+    if (score >= 90) return 'A (Sangat Baik)';
+    if (score >= 80) return 'B (Baik)';
+    if (score >= 70) return 'C (Cukup)';
+    return 'D (Kurang)';
+  };
+
+  // Kokurikuler Recap (Combine 8 Profil + Panca Cinta)
+  const getKokurikulerAverage = (studentId) => {
+    const record = cocurricularGrades.find(g => g.studentId === studentId);
+    if (!record) return 0;
+    const profVals = Object.values(record.profiles);
+    const pcVals = Object.values(record.pancaCinta);
+    const totalVals = [...profVals, ...pcVals];
+    return Math.round(totalVals.reduce((a, b) => a + b, 0) / totalVals.length);
+  };
+
+
+  // --- PRINT / EXPORT FUNCTIONALITIES ---
+  const reportRef = useRef(null);
+
+  // Trigger Native Printer nicely styled
+  const handlePrintPDF = () => {
+    window.print();
+  };
+
+  // Export to MS Word format (.doc) via HTML Blob which is universally opened by Word
+  const handleExportWord = () => {
+    const content = reportRef.current ? reportRef.current.innerHTML : '';
+    const header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+    <head><title>Lembar Hasil Belajar Siswa MTs</title>
+    <style>
+      body { font-family: 'Times New Roman', serif; font-size: 11pt; }
+      table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+      table, th, td { border: 1px solid black; }
+      th, td { padding: 6px; text-align: left; }
+      .text-center { text-align: center; }
+      .header-title { font-size: 14pt; font-weight: bold; text-align: center; margin-bottom: 5px; }
+      .sub-title { font-size: 11pt; text-align: center; margin-bottom: 20px; text-transform: uppercase; }
+      .no-border, .no-border tr, .no-border td { border: none !important; }
+    </style>
+    </head><body>`;
+    const footer = "</body></html>";
+    const sourceHtml = header + content + footer;
+
+    const fileBlob = new Blob(['\ufeff' + sourceHtml], {
+      type: 'application/msword'
+    });
+    
+    const url = URL.createObjectURL(fileBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    const activeStudent = students.find(s => s.id === selectedStudentId);
+    a.download = `LHB_MTs_${activeStudent ? activeStudent.name.replace(/\s+/g, '_') : 'Siswa'}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    triggerToast('LHB Berhasil Diekspor ke format Word (.doc)!');
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+      
+      {/* GLOBAL TOAST NOTIFICATION */}
+      {toast.show && (
+        <div className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border animate-bounce ${
+          toast.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        }`}>
+          <CheckCircle className={`h-5 w-5 ${toast.type === 'error' ? 'text-red-500' : 'text-emerald-500'}`} />
+          <span className="text-sm font-semibold">{toast.message}</span>
+        </div>
+      )}
+
+      {/* HEADER BAR */}
+      <header className="bg-emerald-800 text-white shadow-md px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="bg-white p-2 rounded-xl text-emerald-800 shadow">
+            <BookOpen className="h-8 w-8" />
+          </div>
+          <div>
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight">Si-GuruMTs</h1>
+            <p className="text-emerald-100 text-xs md:text-sm">Sistem Administrasi Mengajar & Penilaian Hasil Belajar Madrasah Tsanawiyah</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Quick Filters */}
+          <div className="flex items-center gap-1 bg-emerald-900/50 px-3 py-1.5 rounded-lg border border-emerald-700">
+            <span className="text-xs text-emerald-200 font-medium">Kelas:</span>
+            <select 
+              value={selectedClass} 
+              onChange={(e) => setSelectedClass(e.target.value)} 
+              className="bg-transparent text-white font-semibold text-xs focus:outline-none cursor-pointer"
+            >
+              {classes.map(c => <option key={c.id} value={c.id} className="text-slate-800">{c.name}</option>)}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1 bg-emerald-900/50 px-3 py-1.5 rounded-lg border border-emerald-700">
+            <span className="text-xs text-emerald-200 font-medium">Mapel:</span>
+            <select 
+              value={selectedSubject} 
+              onChange={(e) => setSelectedSubject(e.target.value)} 
+              className="bg-transparent text-white font-semibold text-xs focus:outline-none cursor-pointer max-w-[150px] truncate"
+            >
+              {subjects.map(s => <option key={s.id} value={s.id} className="text-slate-800">{s.name}</option>)}
+            </select>
+          </div>
+
+          <button 
+            onClick={saveAllToLocalStorage}
+            className="bg-teal-600 hover:bg-teal-500 transition-all font-semibold text-xs px-4 py-2 rounded-lg shadow flex items-center gap-2 text-white"
+          >
+            <Save className="h-4 w-4" />
+            Simpan Cloud / Lokal
+          </button>
+        </div>
+      </header>
+
+      {/* CORE LAYOUT CONTAINER */}
+      <div className="flex-1 flex flex-col lg:flex-row">
+        
+        {/* SIDEBAR NAVIGATION */}
+        <aside className="w-full lg:w-72 bg-white border-r border-slate-200 flex flex-col shrink-0">
+          <div className="p-4 border-b border-slate-100 bg-slate-50/50">
+            <div className="text-xs text-slate-500 uppercase tracking-widest font-bold">Menu Navigasi</div>
+          </div>
+          
+          <nav className="p-2 space-y-1 flex-1">
+            {[
+              { id: 'dashboard', label: 'Dashboard & Statistik', icon: ClipboardList, color: 'text-emerald-600' },
+              { id: 'master', label: 'Input Data Master', icon: Settings, color: 'text-blue-600' },
+              { id: 'absensi', label: 'Presensi Pertemuan', icon: UserCheck, color: 'text-amber-600' },
+              { id: 'jurnal', label: 'Jurnal & Agenda Harian', icon: Calendar, color: 'text-purple-600' },
+              { id: 'formatif', label: 'Nilai Formatif (1-4)', icon: Award, color: 'text-teal-600' },
+              { id: 'sumatif', label: 'Nilai Sumatif, PTS & PAS', icon: FileText, color: 'text-pink-600' },
+              { id: 'sikap', label: 'Catatan Sikap (Karakter)', icon: Heart, color: 'text-rose-600' },
+              { id: 'kokurikuler', label: 'Kokurikuler & Panca Cinta', icon: Award, color: 'text-indigo-600' },
+              { id: 'walikelas', label: 'Catatan Wali Kelas', icon: Users, color: 'text-cyan-600' },
+              { id: 'raport', label: 'Lembar Belajar (LHB)', icon: Printer, color: 'text-emerald-700' }
+            ].map(item => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all font-semibold text-sm ${
+                    isActive 
+                      ? 'bg-emerald-50 text-emerald-900 border-l-4 border-emerald-800' 
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className={`h-5 w-5 ${isActive ? 'text-emerald-800' : item.color}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  <ChevronRight className={`h-4 w-4 transition-transform ${isActive ? 'rotate-90 text-emerald-800' : 'text-slate-400'}`} />
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Quick Stats on Sidebar */}
+          <div className="p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 space-y-2">
+            <div><strong>Wali Kelas:</strong> {activeHomeroomTeacher ? activeHomeroomTeacher.name : 'Belum Ditentukan'}</div>
+            <div><strong>Jumlah Siswa Aktif:</strong> {activeStudents.length} Anak</div>
+            <div className="text-[10px] text-emerald-800 font-semibold bg-emerald-50 p-2 rounded-lg border border-emerald-100">
+              *Pilih Kelas & Mapel pada baris paling atas untuk menyesuaikan konteks pengisian data.
+            </div>
+          </div>
+        </aside>
+
+        {/* MAIN WORKSPACE CONTENT */}
+        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+          
+          {/* TAB 1: DASHBOARD & STATS */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-6">
+              <div className="bg-gradient-to-r from-emerald-800 to-teal-700 text-white rounded-3xl p-6 md:p-8 shadow-md">
+                <h2 className="text-2xl md:text-3xl font-bold mb-2">Ahlan wa Sahlan, Bapak/Ibu Guru! 👋</h2>
+                <p className="text-emerald-100 text-sm max-w-2xl leading-relaxed">
+                  Selamat datang di Dashboard Administrasi Mengajar MTs. Melalui portal terintegrasi ini, Anda dapat mengelola data siswa, mengisi absensi harian, mencatat jurnal mengajar, hingga menyusun nilai formatif, sumatif, kokurikuler, dan mencetak Lembar Hasil Belajar secara instan.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-4">
+                  <div className="bg-white/10 px-4 py-2 rounded-xl text-xs backdrop-blur">
+                    <span className="font-semibold block text-emerald-200">Kelas Terpilih:</span>
+                    <span className="text-sm font-bold">{classes.find(c => c.id === selectedClass)?.name}</span>
+                  </div>
+                  <div className="bg-white/10 px-4 py-2 rounded-xl text-xs backdrop-blur">
+                    <span className="font-semibold block text-emerald-200">Mata Pelajaran:</span>
+                    <span className="text-sm font-bold">{selectedSubject}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* STATS GRID */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-slate-400 font-semibold block uppercase">Total Siswa (Aktif)</span>
+                    <span className="text-2xl font-bold text-slate-800">{activeStudents.length}</span>
+                  </div>
+                  <div className="bg-blue-50 p-3 rounded-xl text-blue-600"><Users className="h-6 w-6" /></div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-slate-400 font-semibold block uppercase">Jumlah Pertemuan</span>
+                    <span className="text-2xl font-bold text-slate-800">
+                      {meetings.filter(m => m.classId === selectedClass && m.subjectId === selectedSubject).length} Kali
+                    </span>
+                  </div>
+                  <div className="bg-amber-50 p-3 rounded-xl text-amber-600"><Calendar className="h-6 w-6" /></div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-slate-400 font-semibold block uppercase">Jurnal Mengajar</span>
+                    <span className="text-2xl font-bold text-slate-800">
+                      {journals.filter(j => j.classId === selectedClass && j.subjectId === selectedSubject).length} Entri
+                    </span>
+                  </div>
+                  <div className="bg-purple-50 p-3 rounded-xl text-purple-600"><ClipboardList className="h-6 w-6" /></div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-slate-400 font-semibold block uppercase">Rata-Rata Nilai</span>
+                    <span className="text-2xl font-bold text-slate-800">
+                      {Math.round(
+                        activeStudents.reduce((sum, s) => sum + calculateFinalGrade(s.id, selectedSubject), 0) / (activeStudents.length || 1)
+                      )}
+                    </span>
+                  </div>
+                  <div className="bg-emerald-50 p-3 rounded-xl text-emerald-600"><Award className="h-6 w-6" /></div>
+                </div>
+              </div>
+
+              {/* QUICK GUIDE */}
+              <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                  <Info className="h-5 w-5 text-emerald-600" /> Alur Penggunaan Administrasi Mengajar:
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-bold text-sm text-emerald-900">
+                      <span className="bg-emerald-100 text-emerald-800 h-6 w-6 rounded-full flex items-center justify-center text-xs">1</span>
+                      Lengkapi Data Master
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Pastikan daftar Siswa, Mata Pelajaran, Kelas, dan Guru Pengampu sudah diinput dengan benar di menu <strong>Input Data Master</strong>.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-bold text-sm text-emerald-900">
+                      <span className="bg-emerald-100 text-emerald-800 h-6 w-6 rounded-full flex items-center justify-center text-xs">2</span>
+                      Isi Presensi & Jurnal
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Isi daftar hadir per pertemuan di menu <strong>Presensi</strong> serta kelola agenda dan topik bahasan guru pada menu <strong>Jurnal & Agenda</strong>.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-bold text-sm text-emerald-900">
+                      <span className="bg-emerald-100 text-emerald-800 h-6 w-6 rounded-full flex items-center justify-center text-xs">3</span>
+                      Input Penilaian & Cetak
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Masukkan nilai formatif, sumatif, PTS, PAS, sikap karakter, kokurikuler, dan catatan wali kelas. Hasilnya bisa dicetak langsung di menu <strong>Lembar Belajar (LHB)</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: INPUT DATA MASTER */}
+          {activeTab === 'master' && (
+            <div className="space-y-8">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800">Manajemen Data Master</h2>
+                  <p className="text-xs text-slate-400">Kelola informasi Siswa, Mata Pelajaran, Kelas, dan Guru Pengampu</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                
+                {/* TAMBAH SISWA */}
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                  <h3 className="font-bold text-sm text-slate-700 mb-4 flex items-center gap-2 border-b pb-2">
+                    <Users className="h-4 w-4 text-emerald-600" /> Tambah Siswa Baru
+                  </h3>
+                  <form onSubmit={handleAddStudent} className="space-y-4">
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Nama Lengkap</label>
+                      <input 
+                        type="text" 
+                        value={newStudent.name} 
+                        onChange={(e) => setNewStudent({...newStudent, name: e.target.value})} 
+                        placeholder="Contoh: Fatimah Az-Zahra" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">NIS (Nomor Induk Siswa)</label>
+                      <input 
+                        type="text" 
+                        value={newStudent.nis} 
+                        onChange={(e) => setNewStudent({...newStudent, nis: e.target.value})} 
+                        placeholder="Contoh: 121232010009" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Kelas Asosiasi</label>
+                      <select 
+                        value={newStudent.classId} 
+                        onChange={(e) => setNewStudent({...newStudent, classId: e.target.value})} 
+                        className="w-full text-sm px-3 py-2 border rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </div>
+                    <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs py-2.5 rounded-xl transition-colors">
+                      Tambah Siswa
+                    </button>
+                  </form>
+                </div>
+
+                {/* TAMBAH GURU */}
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                  <h3 className="font-bold text-sm text-slate-700 mb-4 flex items-center gap-2 border-b pb-2">
+                    <Settings className="h-4 w-4 text-blue-600" /> Tambah Pendidik (Guru)
+                  </h3>
+                  <form onSubmit={handleAddTeacher} className="space-y-4">
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Nama Lengkap & Gelar</label>
+                      <input 
+                        type="text" 
+                        value={newTeacher.name} 
+                        onChange={(e) => setNewTeacher({...newTeacher, name: e.target.value})} 
+                        placeholder="Siti Khadijah, S.Pd.I." 
+                        className="w-full text-sm px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">NIP (Nomor Induk Pegawai)</label>
+                      <input 
+                        type="text" 
+                        value={newTeacher.nip} 
+                        onChange={(e) => setNewTeacher({...newTeacher, nip: e.target.value})} 
+                        placeholder="199010112015042003" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" 
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 py-1">
+                      <input 
+                        type="checkbox" 
+                        checked={newTeacher.isHomeroom} 
+                        onChange={(e) => setNewTeacher({...newTeacher, isHomeroom: e.target.checked})} 
+                        className="h-4 w-4 text-emerald-600 rounded border-slate-300" 
+                      />
+                      <label className="text-xs text-slate-500 font-bold">Apakah Wali Kelas?</label>
+                    </div>
+                    {newTeacher.isHomeroom && (
+                      <div>
+                        <label className="text-xs text-slate-500 font-bold block mb-1">Kelas yang di-Wali-i</label>
+                        <select 
+                          value={newTeacher.homeroomClassId} 
+                          onChange={(e) => setNewTeacher({...newTeacher, homeroomClassId: e.target.value})} 
+                          className="w-full text-sm px-3 py-2 border rounded-xl bg-white"
+                        >
+                          <option value="">Pilih Kelas</option>
+                          {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    <button type="submit" className="w-full bg-blue-700 hover:bg-blue-600 text-white font-bold text-xs py-2.5 rounded-xl transition-colors">
+                      Tambah Guru
+                    </button>
+                  </form>
+                </div>
+
+                {/* TAMBAH MATA PELAJARAN */}
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                  <h3 className="font-bold text-sm text-slate-700 mb-4 flex items-center gap-2 border-b pb-2">
+                    <BookOpen className="h-4 w-4 text-purple-600" /> Tambah Mata Pelajaran
+                  </h3>
+                  <form onSubmit={handleAddSubject} className="space-y-4">
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Nama Mata Pelajaran</label>
+                      <input 
+                        type="text" 
+                        value={newSubject.name} 
+                        onChange={(e) => setNewSubject({...newSubject, name: e.target.value})} 
+                        placeholder="Contoh: Ushul Fiqh" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Beban Jam Tatap Muka (per Minggu)</label>
+                      <input 
+                        type="number" 
+                        value={newSubject.hours} 
+                        onChange={(e) => setNewSubject({...newSubject, hours: Number(e.target.value)})} 
+                        className="w-full text-sm px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" 
+                      />
+                    </div>
+                    <button type="submit" className="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs py-2.5 rounded-xl transition-colors">
+                      Tambah Mapel
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              {/* LIST MASTER SISWA KELAS INI */}
+              <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center flex-wrap gap-2">
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-800">Daftar Siswa Kelas {classes.find(c => c.id === selectedClass)?.name}</h3>
+                    <p className="text-xs text-slate-400">Menampilkan siswa yang terdaftar pada kelas aktif</p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 text-xs font-bold text-slate-500 uppercase border-b border-slate-100">
+                        <th className="px-6 py-4">No</th>
+                        <th className="px-6 py-4">Nomor Induk (NIS)</th>
+                        <th className="px-6 py-4">Nama Lengkap</th>
+                        <th className="px-6 py-4">Kelas</th>
+                        <th className="px-6 py-4 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {activeStudents.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="px-6 py-8 text-center text-slate-400">Belum ada siswa yang diinput untuk kelas ini.</td>
+                        </tr>
+                      ) : (
+                        activeStudents.map((student, idx) => (
+                          <tr key={student.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="px-6 py-4 font-semibold text-slate-400">{idx + 1}</td>
+                            <td className="px-6 py-4 font-mono font-bold text-slate-600">{student.nis}</td>
+                            <td className="px-6 py-4 font-bold text-slate-800">{student.name}</td>
+                            <td className="px-6 py-4">{classes.find(c => c.id === student.classId)?.name}</td>
+                            <td className="px-6 py-4 text-center">
+                              <button 
+                                onClick={() => handleDeleteStudent(student.id)}
+                                className="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-xl transition-all"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: PRESENSI PERTEMUAN */}
+          {activeTab === 'absensi' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Presensi Harian & Pertemuan Siswa</h2>
+                <p className="text-xs text-slate-400">Catat dan rekap absensi harian secara langsung per kelas dan mata pelajaran.</p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                {/* INPUT ABSENSI HARI INI */}
+                <div className="lg:col-span-2 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                  <h3 className="font-bold text-slate-800 mb-4 border-b pb-2 flex items-center justify-between">
+                    <span>Input Absensi Harian</span>
+                    <span className="text-xs bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full font-semibold">
+                      Pertemuan Ke-{currentMeetingNo}
+                    </span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Tanggal</label>
+                      <input 
+                        type="date" 
+                        value={currentMeetingDate} 
+                        onChange={(e) => setCurrentMeetingDate(e.target.value)} 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-500 font-bold block mb-1">Nomor Pertemuan</label>
+                      <input 
+                        type="number" 
+                        value={currentMeetingNo} 
+                        onChange={(e) => setCurrentMeetingNo(e.target.value)} 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {activeStudents.map((student) => (
+                      <div key={student.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/70 border border-slate-100 gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs uppercase">
+                            {student.name.substring(0,2)}
+                          </div>
+                          <div>
+                            <span className="font-bold text-slate-800 block text-sm">{student.name}</span>
+                            <span className="text-[10px] text-slate-400 font-semibold uppercase font-mono">{student.nis}</span>
+                          </div>
+                        </div>
+
+                        {/* Status Absen Radios */}
+                        <div className="flex items-center gap-2">
+                          {[
+                            { value: 'H', label: 'Hadir', color: 'bg-emerald-500 text-white border-emerald-500' },
+                            { value: 'S', label: 'Sakit', color: 'bg-yellow-500 text-white border-yellow-500' },
+                            { value: 'I', label: 'Izin', color: 'bg-blue-500 text-white border-blue-500' },
+                            { value: 'A', label: 'Alfa', color: 'bg-red-500 text-white border-red-500' }
+                          ].map((opt) => {
+                            const isSelected = (tempAttendance[student.id] || 'H') === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                onClick={() => setTempAttendance({ ...tempAttendance, [student.id]: opt.value })}
+                                className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all ${
+                                  isSelected 
+                                    ? opt.color
+                                    : 'border-slate-200 text-slate-500 hover:bg-slate-100 bg-white'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button 
+                    onClick={handleSaveAttendance}
+                    className="mt-6 w-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm py-3 rounded-xl transition-all shadow"
+                  >
+                    Simpan Presensi Pertemuan
+                  </button>
+                </div>
+
+                {/* REKAP ABSENSI PERTEMUAN */}
+                <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col">
+                  <h3 className="font-bold text-slate-800 mb-4 border-b pb-2">Rekap Kehadiran Siswa</h3>
+                  <p className="text-xs text-slate-400 mb-4">Kumulatif kehadiran pada Kelas <strong>{classes.find(c => c.id === selectedClass)?.name}</strong> mata pelajaran <strong>{selectedSubject}</strong></p>
+                  
+                  <div className="space-y-4 flex-1 overflow-y-auto max-h-[450px]">
+                    {activeStudents.map(s => {
+                      const recap = getStudentAttendanceRecap(s.id);
+                      return (
+                        <div key={s.id} className="p-3 border rounded-xl hover:bg-slate-50">
+                          <span className="font-bold text-slate-700 text-xs block">{s.name}</span>
+                          <div className="grid grid-cols-4 gap-2 text-center mt-2">
+                            <div className="bg-emerald-50 text-emerald-800 text-[10px] font-bold p-1 rounded">
+                              <span className="block text-xs font-black">{recap.H}</span> H
+                            </div>
+                            <div className="bg-yellow-50 text-yellow-800 text-[10px] font-bold p-1 rounded">
+                              <span className="block text-xs font-black">{recap.S}</span> S
+                            </div>
+                            <div className="bg-blue-50 text-blue-800 text-[10px] font-bold p-1 rounded">
+                              <span className="block text-xs font-black">{recap.I}</span> I
+                            </div>
+                            <div className="bg-red-50 text-red-800 text-[10px] font-bold p-1 rounded">
+                              <span className="block text-xs font-black">{recap.A}</span> A
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: JURNAL & AGENDA HARIAN */}
+          {activeTab === 'jurnal' && (
+            <div className="space-y-8">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Jurnal & Agenda Mengajar Harian</h2>
+                <p className="text-xs text-slate-400">Dokumentasikan pelaksanaan mengajar, pokok bahasan, dan kegiatan belajar mengajar secara runut.</p>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                
+                {/* INPUT JURNAL MENGAJAR */}
+                <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+                  <h3 className="font-bold text-slate-800 mb-4 border-b pb-2 flex items-center gap-2">
+                    <ClipboardList className="h-5 w-5 text-purple-600" /> Input Jurnal Harian Guru
+                  </h3>
+                  <form onSubmit={handleAddJournal} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-xs font-bold text-slate-500 block mb-1">Tanggal Kegiatan</label>
+                        <input 
+                          type="date" 
+                          value={newJournal.date} 
+                          onChange={(e) => setNewJournal({...newJournal, date: e.target.value})} 
+                          className="w-full text-sm px-3 py-2 border rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-500 block mb-1">Mapel Terkait</label>
+                        <input 
+                          type="text" 
+                          value={selectedSubject} 
+                          disabled 
+                          className="w-full text-sm px-3 py-2 border bg-slate-50 rounded-xl font-semibold"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 block mb-1">Pokok Bahasan / Materi Esensial</label>
+                      <input 
+                        type="text" 
+                        value={newJournal.topic} 
+                        onChange={(e) => setNewJournal({...newJournal, topic: e.target.value})} 
+                        placeholder="Contoh: Hukum Mad Arid Lissukun & Mad Layyin" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 block mb-1">Aktivitas Pembelajaran (KBM)</label>
+                      <textarea 
+                        rows="3" 
+                        value={newJournal.activity} 
+                        onChange={(e) => setNewJournal({...newJournal, activity: e.target.value})} 
+                        placeholder="Contoh: Siswa berpasangan melafalkan surah pendek & menemukan bacaan mad lissukun..." 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      ></textarea>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 block mb-1">Catatan Hambatan & Tindak Lanjut</label>
+                      <input 
+                        type="text" 
+                        value={newJournal.notes} 
+                        onChange={(e) => setNewJournal({...newJournal, notes: e.target.value})} 
+                        placeholder="Siswa memahami konsep, 2 anak perlu remedial." 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      />
+                    </div>
+                    <button type="submit" className="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold text-sm py-2.5 rounded-xl transition-all">
+                      Simpan Jurnal Mengajar
+                    </button>
+                  </form>
+                </div>
+
+                {/* INPUT AGENDA MENGAJAR */}
+                <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+                  <h3 className="font-bold text-slate-800 mb-4 border-b pb-2 flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-indigo-600" /> Input Agenda Mengajar Mingguan
+                  </h3>
+                  <form onSubmit={handleAddAgenda} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-xs font-bold text-slate-500 block mb-1">Hari</label>
+                        <select 
+                          value={newAgenda.day} 
+                          onChange={(e) => setNewAgenda({...newAgenda, day: e.target.value})} 
+                          className="w-full text-sm px-3 py-2 border rounded-xl bg-white"
+                        >
+                          {['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'].map(d => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-500 block mb-1">Jam Tatap Muka</label>
+                        <input 
+                          type="text" 
+                          value={newAgenda.hour} 
+                          onChange={(e) => setNewAgenda({...newAgenda, hour: e.target.value})} 
+                          placeholder="07:30 - 09:00" 
+                          className="w-full text-sm px-3 py-2 border rounded-xl"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-xs font-bold text-slate-500 block mb-1">Tanggal</label>
+                        <input 
+                          type="date" 
+                          value={newAgenda.date} 
+                          onChange={(e) => setNewAgenda({...newAgenda, date: e.target.value})} 
+                          className="w-full text-sm px-3 py-2 border rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-500 block mb-1">Kelas Target</label>
+                        <select 
+                          value={newAgenda.classId} 
+                          onChange={(e) => setNewAgenda({...newAgenda, classId: e.target.value})} 
+                          className="w-full text-sm px-3 py-2 border rounded-xl bg-white"
+                        >
+                          {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 block mb-1">Pokok Bahasan / Materi</label>
+                      <input 
+                        type="text" 
+                        value={newAgenda.topic} 
+                        onChange={(e) => setNewAgenda({...newAgenda, topic: e.target.value})} 
+                        placeholder="Contoh: Mengagumi Keagungan Allah dari Berbagai Aspek" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 block mb-1">Keterangan Kehadiran Siswa</label>
+                      <input 
+                        type="text" 
+                        value={newAgenda.attendanceSummary} 
+                        onChange={(e) => setNewAgenda({...newAgenda, attendanceSummary: e.target.value})} 
+                        placeholder="Contoh: Hadir: 30, Sakit: 2" 
+                        className="w-full text-sm px-3 py-2 border rounded-xl"
+                      />
+                    </div>
+                    <button type="submit" className="w-full bg-indigo-700 hover:bg-indigo-600 text-white font-bold text-sm py-2.5 rounded-xl transition-all">
+                      Simpan Agenda Mengajar
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              {/* LIST JURNAL YANG SUDAH TERISI */}
+              <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-slate-100 bg-slate-50/50">
+                  <h3 className="font-bold text-slate-800 text-sm">Riwayat Jurnal Mengajar</h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase border-b">
+                        <th className="px-6 py-4">Tanggal</th>
+                        <th className="px-6 py-4">Kelas</th>
+                        <th className="px-6 py-4">Materi / Bahasan</th>
+                        <th className="px-6 py-4">Aktivitas Mengajar</th>
+                        <th className="px-6 py-4">Catatan Kendala</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {journals.length === 0 ? (
+                        <tr><td colSpan="5" className="px-6 py-8 text-center text-slate-400">Belum ada riwayat jurnal harian guru.</td></tr>
+                      ) : (
+                        journals.map(j => (
+                          <tr key={j.id} className="hover:bg-slate-50/50">
+                            <td className="px-6 py-4 font-semibold font-mono text-xs">{j.date}</td>
+                            <td className="px-6 py-4 font-bold text-slate-600">{j.classId}</td>
+                            <td className="px-6 py-4 font-bold text-emerald-800">{j.topic}</td>
+                            <td className="px-6 py-4 text-slate-600">{j.activity}</td>
+                            <td className="px-6 py-4 italic text-slate-400 text-xs">{j.notes}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: PENILAIAN FORMATIF */}
+          {activeTab === 'formatif' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Nilai Formatif per Pertemuan / Materi</h2>
+                <p className="text-xs text-slate-400">Masukkan nilai formatif (F1 s.d. F4) untuk setiap siswa. Rata-rata dari nilai formatif ini berkontribusi 40% pada nilai LHB.</p>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="mb-4 bg-teal-50 p-4 rounded-2xl border border-teal-100 flex items-center justify-between">
+                  <div className="text-xs text-teal-800">
+                    <span className="font-bold block">Petunjuk Formatif:</span>
+                    Nilai Formatif didapatkan dari penugasan harian, latihan soal, keaktifan berdiskusi, atau kuis per bab materi.
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase border-b">
+                        <th className="px-6 py-4">Nama Siswa</th>
+                        <th className="px-6 py-4">Materi Utama</th>
+                        <th className="px-6 py-4 text-center">Formatif 1 (F1)</th>
+                        <th className="px-6 py-4 text-center">Formatif 2 (F2)</th>
+                        <th className="px-6 py-4 text-center">Formatif 3 (F3)</th>
+                        <th className="px-6 py-4 text-center">Formatif 4 (F4)</th>
+                        <th className="px-6 py-4 text-center bg-teal-50 text-teal-900">Rata-Rata Formatif</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeStudents.map(student => {
+                        const rec = formativeGrades.find(g => g.studentId === student.id && g.subjectId === selectedSubject) || { material: 'Materi Utama', f1: '', f2: '', f3: '', f4: '' };
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50">
+                            <td className="px-6 py-4">
+                              <span className="font-bold text-slate-800 block">{student.name}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold uppercase">{student.nis}</span>
+                            </td>
+                            <td className="px-6 py-4">
+                              <input 
+                                type="text"
+                                defaultValue={rec.material}
+                                onBlur={(e) => handleUpdateFormative(student.id, 'material', e.target.value)}
+                                className="px-2 py-1 border rounded-lg text-xs w-full font-semibold focus:ring-1 focus:ring-teal-500"
+                              />
+                            </td>
+                            {['f1', 'f2', 'f3', 'f4'].map(field => (
+                              <td key={field} className="px-6 py-4 text-center">
+                                <input 
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={rec[field] ?? ''}
+                                  onChange={(e) => handleUpdateFormative(student.id, field, e.target.value)}
+                                  className="w-16 px-2 py-1 border rounded-lg text-center text-sm font-bold bg-white focus:ring-2 focus:ring-teal-500"
+                                />
+                              </td>
+                            ))}
+                            <td className="px-6 py-4 text-center bg-teal-50/50 font-black text-teal-800">
+                              {getFormativeAverage(student.id, selectedSubject)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: PENILAIAN SUMATIF */}
+          {activeTab === 'sumatif' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Nilai Sumatif, PTS & PAS</h2>
+                <p className="text-xs text-slate-400">Masukkan nilai sumatif bab (S1 s.d. S3), Nilai Tengah Semester (PTS), dan Nilai Akhir Semester (PAS).</p>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase border-b">
+                        <th className="px-6 py-4">Nama Siswa</th>
+                        <th className="px-6 py-4 text-center">Sumatif 1 (S1)</th>
+                        <th className="px-6 py-4 text-center">Sumatif 2 (S2)</th>
+                        <th className="px-6 py-4 text-center">Sumatif 3 (S3)</th>
+                        <th className="px-6 py-4 text-center bg-pink-50 text-pink-900">Rerata Sumatif</th>
+                        <th className="px-6 py-4 text-center">PTS (Mid-Term)</th>
+                        <th className="px-6 py-4 text-center">PAS (UAS/Semester)</th>
+                        <th className="px-6 py-4 text-center bg-emerald-800 text-white rounded-t-lg">Skor Akhir (LHB)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeStudents.map(student => {
+                        const rec = sumativeGrades.find(g => g.studentId === student.id && g.subjectId === selectedSubject) || { s1: '', s2: '', s3: '', pts: '', pas: '' };
+                        const sumAvg = getSumativeAverage(student.id, selectedSubject);
+                        const finalGrade = calculateFinalGrade(student.id, selectedSubject);
+
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50">
+                            <td className="px-6 py-4">
+                              <span className="font-bold text-slate-800 block">{student.name}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold uppercase">{student.nis}</span>
+                            </td>
+                            {['s1', 's2', 's3'].map(field => (
+                              <td key={field} className="px-6 py-4 text-center">
+                                <input 
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={rec[field] ?? ''}
+                                  onChange={(e) => handleUpdateSumative(student.id, field, e.target.value)}
+                                  className="w-16 px-2 py-1 border rounded-lg text-center font-bold focus:ring-2 focus:ring-pink-500"
+                                />
+                              </td>
+                            ))}
+                            <td className="px-6 py-4 text-center bg-pink-50/50 text-pink-700 font-black">
+                              {sumAvg}
+                            </td>
+                            {['pts', 'pas'].map(field => (
+                              <td key={field} className="px-6 py-4 text-center">
+                                <input 
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={rec[field] ?? ''}
+                                  onChange={(e) => handleUpdateSumative(student.id, field, e.target.value)}
+                                  className="w-16 px-2 py-1 border rounded-lg text-center font-bold focus:ring-2 focus:ring-teal-500"
+                                />
+                              </td>
+                            ))}
+                            <td className="px-6 py-4 text-center bg-emerald-100 text-emerald-900 font-black text-base">
+                              {finalGrade}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: CATATAN SIKAP */}
+          {activeTab === 'sikap' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Catatan Sikap & Karakter Siswa</h2>
+                <p className="text-xs text-slate-400">Isi capaian dimensi Sikap Karakter dengan kategori SB (Sangat Baik), B (Baik), C (Cukup), dan K (Kurang).</p>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase border-b">
+                        <th className="px-6 py-4">Nama Siswa</th>
+                        <th className="px-6 py-4 text-center">Sikap Spiritual</th>
+                        <th className="px-6 py-4 text-center">Sikap Sosial</th>
+                        <th className="px-6 py-4">Catatan Perilaku Komprehensif</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeStudents.map(student => {
+                        const rec = attitudeGrades.find(g => g.studentId === student.id) || { spiritual: 'B', social: 'B', notes: '' };
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50">
+                            <td className="px-6 py-4">
+                              <span className="font-bold text-slate-800 block">{student.name}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold uppercase">{student.nis}</span>
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <select 
+                                value={rec.spiritual} 
+                                onChange={(e) => handleUpdateAttitude(student.id, 'spiritual', e.target.value)}
+                                className="px-3 py-1 border rounded-lg text-xs font-black bg-white"
+                              >
+                                <option value="SB">SB (Sangat Baik)</option>
+                                <option value="B">B (Baik)</option>
+                                <option value="C">C (Cukup)</option>
+                                <option value="K">K (Kurang)</option>
+                              </select>
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <select 
+                                value={rec.social} 
+                                onChange={(e) => handleUpdateAttitude(student.id, 'social', e.target.value)}
+                                className="px-3 py-1 border rounded-lg text-xs font-black bg-white"
+                              >
+                                <option value="SB">SB (Sangat Baik)</option>
+                                <option value="B">B (Baik)</option>
+                                <option value="C">C (Cukup)</option>
+                                <option value="K">K (Kurang)</option>
+                              </select>
+                            </td>
+                            <td className="px-6 py-4">
+                              <input 
+                                type="text"
+                                value={rec.notes}
+                                onChange={(e) => handleUpdateAttitude(student.id, 'notes', e.target.value)}
+                                placeholder="Tulis catatan perkembangan akhlak & kedisiplinan siswa di madrasah..."
+                                className="w-full px-3 py-1.5 border rounded-xl text-xs focus:ring-1 focus:ring-rose-500"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 8: KOKURIKULER & PANCA CINTA */}
+          {activeTab === 'kokurikuler' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Penilaian Kokurikuler (8 Profil & Panca Cinta)</h2>
+                <p className="text-xs text-slate-400">Skor nilai pengembangan projek kokurikuler dengan mengawinkan 8 dimensi Profil Lulusan MTs dengan 5 pilar karakter Panca Cinta.</p>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="mb-4 bg-indigo-50 p-4 rounded-2xl border border-indigo-100 text-xs text-indigo-900 space-y-1">
+                  <span className="font-bold block">8 Profil Lulusan & Panca Cinta MTs:</span>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <strong>8 Profil Lulusan:</strong> (1) Berakhlak Mulia, (2) Berilmu/Mandiri, (3) Berpikir Kritis, (4) Kreatif, (5) Demokratis, (6) Kebangsaan, (7) Peduli Lingkungan, (8) Rahmatan Lil Alamin.
+                    </div>
+                    <div>
+                      <strong>Panca Cinta Karakter:</strong> (1) Cinta Allah & Rasul, (2) Cinta Orangtua & Guru, (3) Cinta Sesama, (4) Cinta Tanah Air, (5) Cinta Ilmu.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase border-b">
+                        <th className="px-6 py-4">Identitas Siswa</th>
+                        <th className="px-6 py-4">Tema Projek Kokurikuler</th>
+                        <th className="px-6 py-4">8 Profil Lulusan (P1 - P8)</th>
+                        <th className="px-6 py-4">Panca Cinta (PC1 - PC5)</th>
+                        <th className="px-6 py-4 text-center bg-indigo-50 text-indigo-900">Rata-Rata Kokurikuler</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeStudents.map(student => {
+                        const rec = cocurricularGrades.find(g => g.studentId === student.id) || {
+                          profiles: { p1: 80, p2: 80, p3: 80, p4: 80, p5: 80, p6: 80, p7: 80, p8: 80 },
+                          pancaCinta: { pc1: 80, pc2: 80, pc3: 80, pc4: 80, pc5: 80 },
+                          projectTheme: 'Pengelolaan Sampah Organik Madrasah',
+                          notes: ''
+                        };
+
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50">
+                            <td className="px-6 py-4">
+                              <span className="font-bold text-slate-800 block">{student.name}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold uppercase">{student.nis}</span>
+                            </td>
+                            <td className="px-6 py-4">
+                              <input 
+                                type="text"
+                                value={rec.projectTheme}
+                                onChange={(e) => handleUpdateCocu(student.id, 'projectTheme', 'projectTheme', e.target.value)}
+                                className="border rounded-lg text-xs px-2 py-1 font-semibold w-36"
+                              />
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="grid grid-cols-4 gap-1">
+                                {Object.keys(rec.profiles).map((key, index) => (
+                                  <div key={key} className="flex flex-col items-center">
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase">P{index+1}</span>
+                                    <input 
+                                      type="number" 
+                                      value={rec.profiles[key]} 
+                                      onChange={(e) => handleUpdateCocu(student.id, 'profiles', key, e.target.value)}
+                                      className="w-10 text-[10px] p-0.5 text-center font-bold border rounded bg-white"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="grid grid-cols-5 gap-1">
+                                {Object.keys(rec.pancaCinta).map((key, index) => (
+                                  <div key={key} className="flex flex-col items-center">
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase">PC{index+1}</span>
+                                    <input 
+                                      type="number" 
+                                      value={rec.pancaCinta[key]} 
+                                      onChange={(e) => handleUpdateCocu(student.id, 'pancaCinta', key, e.target.value)}
+                                      className="w-10 text-[10px] p-0.5 text-center font-bold border rounded bg-white"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 text-center bg-indigo-50/50 font-black text-indigo-800">
+                              {getKokurikulerAverage(student.id)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 9: CATATAN WALI KELAS */}
+          {activeTab === 'walikelas' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Catatan Wali Kelas (Administrasi Kenaikan Kelas)</h2>
+                <p className="text-xs text-slate-400">Isi keterangan ketidakhadiran siswa dalam semester, rekomendasi bimbingan, dan status promosi kenaikan kelas.</p>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase border-b">
+                        <th className="px-6 py-4">Siswa</th>
+                        <th className="px-6 py-4 text-center">Sakit</th>
+                        <th className="px-6 py-4 text-center">Izin</th>
+                        <th className="px-6 py-4 text-center">Tanpa Keterangan (Alfa)</th>
+                        <th className="px-6 py-4">Catatan Wali Kelas (Saran/Sanjungan)</th>
+                        <th className="px-6 py-4 text-center">Keputusan</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeStudents.map(student => {
+                        const rec = homeroomNotes.find(g => g.studentId === student.id) || { sakit: 0, izin: 0, alfa: 0, notes: '', status: 'Naik Kelas' };
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50">
+                            <td className="px-6 py-4">
+                              <span className="font-bold text-slate-800 block">{student.name}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold uppercase">{student.nis}</span>
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <input 
+                                type="number" 
+                                value={rec.sakit}
+                                onChange={(e) => handleUpdateHomeroom(student.id, 'sakit', e.target.value)}
+                                className="w-12 text-center py-1 border rounded-lg font-bold"
+                              />
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <input 
+                                type="number" 
+                                value={rec.izin}
+                                onChange={(e) => handleUpdateHomeroom(student.id, 'izin', e.target.value)}
+                                className="w-12 text-center py-1 border rounded-lg font-bold"
+                              />
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <input 
+                                type="number" 
+                                value={rec.alfa}
+                                onChange={(e) => handleUpdateHomeroom(student.id, 'alfa', e.target.value)}
+                                className="w-12 text-center py-1 border rounded-lg font-bold"
+                              />
+                            </td>
+                            <td className="px-6 py-4">
+                              <textarea 
+                                rows="1"
+                                value={rec.notes}
+                                onChange={(e) => handleUpdateHomeroom(student.id, 'notes', e.target.value)}
+                                placeholder="Berikan wejangan motivasi bagi kemajuan belajar anak..."
+                                className="w-full text-xs px-3 py-1.5 border rounded-xl"
+                              ></textarea>
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <select 
+                                value={rec.status} 
+                                onChange={(e) => handleUpdateHomeroom(student.id, 'status', e.target.value)}
+                                className="px-2 py-1 border rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50"
+                              >
+                                <option value="Naik Kelas">Naik Kelas</option>
+                                <option value="Tinggal Kelas">Tinggal Kelas</option>
+                                <option value="Lulus">Lulus</option>
+                                <option value="Belum Lulus">Belum Lulus</option>
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 10: LEMBAR HASIL BELAJAR (RAPORT PREVIEW & PRINT) */}
+          {activeTab === 'raport' && (
+            <div className="space-y-6">
+              
+              {/* EXPORT CONTROL PANEL */}
+              <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-emerald-100 text-emerald-800 rounded-xl">
+                    <Printer className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-800">Cetak Lembar Belajar Siswa</h3>
+                    <p className="text-xs text-slate-400">Pilih nama siswa di bawah untuk mem-preview rapor, lalu cetak ke Word atau PDF.</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="flex items-center gap-1.5 bg-slate-100 px-3 py-2 rounded-xl border">
+                    <span className="text-xs text-slate-500 font-bold">Pilih Siswa:</span>
+                    <select 
+                      value={selectedStudentId} 
+                      onChange={(e) => setSelectedStudentId(e.target.value)} 
+                      className="bg-transparent font-bold text-xs focus:outline-none"
+                    >
+                      {activeStudents.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </div>
+
+                  <button 
+                    onClick={handleExportWord}
+                    className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow flex items-center gap-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    Ekspor Word (.doc)
+                  </button>
+
+                  <button 
+                    onClick={handlePrintPDF}
+                    className="bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow flex items-center gap-2"
+                  >
+                    <Printer className="h-4 w-4" />
+                    Cetak PDF / Print
+                  </button>
+                </div>
+              </div>
+
+              {/* REPORT CARD A4 PREVIEW (MIMIC REAL A4 PAPER) */}
+              <div className="bg-slate-300/40 p-4 md:p-8 rounded-3xl border flex justify-center overflow-x-auto">
+                
+                <div 
+                  ref={reportRef}
+                  className="bg-white w-[210mm] min-h-[297mm] p-10 shadow-2xl border border-slate-300 font-serif text-slate-900 print:shadow-none print:border-none print:p-0"
+                  style={{ boxSizing: 'border-box' }}
+                >
+                  
+                  {/* MADRASAH HEADER / KOP MADRASAH */}
+                  <div className="text-center border-b-4 border-double border-black pb-4 mb-6">
+                    <h2 className="text-xl font-bold tracking-wide uppercase">YAYASAN PENDIDIKAN ISLAM MADRASAH</h2>
+                    <h1 className="text-2xl font-black tracking-widest uppercase">MADRASAH TSANAWIYAH (MTs) AL-MUKHLIS</h1>
+                    <p className="text-xs italic font-sans text-slate-500">
+                      Jl. Raya Pendidikan No. 45 Blok A, Kec. Madrasah, Kota Madani. Telp: (021) 888-999
+                    </p>
+                  </div>
+
+                  <h3 className="text-base font-bold text-center underline uppercase mb-6">LEMBAR HASIL BELAJAR SISWA (LHB) - SEMESTER GANJIL</h3>
+
+                  {/* STUDENT METADATA */}
+                  <div className="grid grid-cols-2 text-xs font-sans mb-6 gap-x-6 gap-y-1">
+                    <div className="flex">
+                      <span className="w-32 font-bold text-slate-500">Nama Madrasah</span>
+                      <span className="mr-2">:</span>
+                      <span className="font-bold">MTs Al-Mukhlis</span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-32 font-bold text-slate-500">Nama Siswa</span>
+                      <span className="mr-2">:</span>
+                      <span className="font-bold uppercase underline">
+                        {students.find(s => s.id === selectedStudentId)?.name || 'N/A'}
+                      </span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-32 font-bold text-slate-500">Kelas</span>
+                      <span className="mr-2">:</span>
+                      <span className="font-bold">{classes.find(c => c.id === selectedClass)?.name || 'N/A'}</span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-32 font-bold text-slate-500">NIS (Nomor Induk)</span>
+                      <span className="mr-2">:</span>
+                      <span className="font-mono font-bold">{students.find(s => s.id === selectedStudentId)?.nis || 'N/A'}</span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-32 font-bold text-slate-500">Wali Kelas</span>
+                      <span className="mr-2">:</span>
+                      <span className="font-semibold">{activeHomeroomTeacher ? activeHomeroomTeacher.name : 'Belum Ditentukan'}</span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-32 font-bold text-slate-500">Tahun Ajaran</span>
+                      <span className="mr-2">:</span>
+                      <span className="font-semibold">2026 / 2027</span>
+                    </div>
+                  </div>
+
+                  {/* KELOMPOK A: ACADEMIC GRADES TABLE */}
+                  <div className="mb-6">
+                    <h4 className="text-xs font-bold uppercase mb-2">A. Capaian Kompetensi Akademik</h4>
+                    <table className="w-full text-xs text-left border-collapse border border-black">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-900 border-b border-black text-center font-bold">
+                          <th className="px-2 py-3 border-r border-black w-8">No</th>
+                          <th className="px-3 py-3 border-r border-black text-left">Mata Pelajaran</th>
+                          <th className="px-2 py-3 border-r border-black w-14">Formatif (Avg)</th>
+                          <th className="px-2 py-3 border-r border-black w-14">Sumatif (Avg)</th>
+                          <th className="px-2 py-3 border-r border-black w-12">PTS</th>
+                          <th className="px-2 py-3 border-r border-black w-12">PAS</th>
+                          <th className="px-2 py-3 border-r border-black w-16 bg-slate-200">Nilai Akhir</th>
+                          <th className="px-3 py-3 text-left">Predikat & Keterangan Capaian</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {subjects.map((subj, index) => {
+                          const formAvg = getFormativeAverage(selectedStudentId, subj.id);
+                          const sumAvg = getSumativeAverage(selectedStudentId, subj.id);
+                          const finalScore = calculateFinalGrade(selectedStudentId, subj.id);
+                          const sGrade = sumativeGrades.find(g => g.studentId === selectedStudentId && g.subjectId === subj.id);
+                          const pts = sGrade?.pts || 0;
+                          const pas = sGrade?.pas || 0;
+
+                          return (
+                            <tr key={subj.id} className="border-b border-black">
+                              <td className="px-2 py-2 text-center border-r border-black">{index + 1}</td>
+                              <td className="px-3 py-2 font-bold border-r border-black">{subj.name}</td>
+                              <td className="px-2 py-2 text-center border-r border-black">{formAvg}</td>
+                              <td className="px-2 py-2 text-center border-r border-black">{sumAvg}</td>
+                              <td className="px-2 py-2 text-center border-r border-black">{pts}</td>
+                              <td className="px-2 py-2 text-center border-r border-black">{pas}</td>
+                              <td className="px-2 py-2 text-center border-r border-black bg-slate-100 font-bold text-sm">{finalScore}</td>
+                              <td className="px-3 py-2 border-black font-sans text-[10px] leading-snug">
+                                {getPredicate(finalScore)}. Menunjukkan pemahaman yang sangat baik, perlu bimbingan mandiri berkelanjutan.
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* KELOMPOK B: SIKAP & KARAKTER */}
+                  <div className="mb-6 grid grid-cols-2 gap-4">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase mb-2">B. Catatan Sikap & Spiritual</h4>
+                      <table className="w-full text-xs border-collapse border border-black">
+                        <thead>
+                          <tr className="bg-slate-100 border-b border-black text-center font-bold">
+                            <th className="px-3 py-2 border-r border-black">Aspek Perilaku</th>
+                            <th className="px-3 py-2">Predikat</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-black">
+                            <td className="px-3 py-1.5 border-r border-black font-semibold">Sikap Spiritual</td>
+                            <td className="px-3 py-1.5 text-center font-bold">
+                              {attitudeGrades.find(g => g.studentId === selectedStudentId)?.spiritual || 'B'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-3 py-1.5 border-r border-black font-semibold">Sikap Sosial</td>
+                            <td className="px-3 py-1.5 text-center font-bold">
+                              {attitudeGrades.find(g => g.studentId === selectedStudentId)?.social || 'B'}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <p className="text-[10px] italic font-sans text-slate-500 mt-2">
+                        *Catatan: {attitudeGrades.find(g => g.studentId === selectedStudentId)?.notes || 'Menunjukkan perkembangan sikap yang baik.'}
+                      </p>
+                    </div>
+
+                    {/* KELOMPOK C: KOKURIKULER & PANCA CINTA */}
+                    <div>
+                      <h4 className="text-xs font-bold uppercase mb-2">C. Capaian Kokurikuler & Panca Cinta</h4>
+                      <div className="p-3 border border-black rounded font-sans text-xs space-y-2">
+                        <div className="flex justify-between">
+                          <span className="font-bold">Tema Projek:</span>
+                          <span className="italic text-[11px]">
+                            "{cocurricularGrades.find(g => g.studentId === selectedStudentId)?.projectTheme || 'Pengelolaan Sampah Organik'}"
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="font-bold">Rata-Rata Karakter Profil:</span>
+                          <span className="font-black text-emerald-800 text-sm">
+                            {getKokurikulerAverage(selectedStudentId)} / 100
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-600 italic">
+                          Catatan: {cocurricularGrades.find(g => g.studentId === selectedStudentId)?.notes || 'Siswa berpartisipasi aktif dalam aksi nyata projek.'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KELOMPOK D: ABSENSI SEMESTER & WALIKELAS NOTES */}
+                  <div className="mb-8 grid grid-cols-2 gap-4">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase mb-2">D. Daftar Ketidakhadiran (Semester)</h4>
+                      <table className="w-full text-xs border-collapse border border-black text-center">
+                        <thead>
+                          <tr className="bg-slate-100 border-b border-black font-bold">
+                            <th className="px-3 py-2 border-r border-black">Alasan Absen</th>
+                            <th className="px-3 py-2">Jumlah Hari</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-black">
+                            <td className="px-3 py-1.5 border-r border-black text-left">Sakit</td>
+                            <td className="px-3 py-1.5 font-bold">
+                              {homeroomNotes.find(g => g.studentId === selectedStudentId)?.sakit || 0} Hari
+                            </td>
+                          </tr>
+                          <tr className="border-b border-black">
+                            <td className="px-3 py-1.5 border-r border-black text-left">Izin</td>
+                            <td className="px-3 py-1.5 font-bold">
+                              {homeroomNotes.find(g => g.studentId === selectedStudentId)?.izin || 0} Hari
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-3 py-1.5 border-r border-black text-left">Tanpa Keterangan (Alfa)</td>
+                            <td className="px-3 py-1.5 font-bold text-red-600">
+                              {homeroomNotes.find(g => g.studentId === selectedStudentId)?.alfa || 0} Hari
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-bold uppercase mb-2">E. Keputusan & Catatan Wali Kelas</h4>
+                      <div className="p-3 border border-black rounded font-sans text-xs space-y-3">
+                        <div>
+                          <span className="font-bold block text-[10px] text-slate-400 uppercase">Wejangan Wali Kelas:</span>
+                          <span className="italic">
+                            "{homeroomNotes.find(g => g.studentId === selectedStudentId)?.notes || 'Pertahankan ketekunan belajarmu, jadilah teladan.'}"
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t flex justify-between items-center">
+                          <span className="font-bold">Keputusan Akhir Semester:</span>
+                          <span className="bg-emerald-100 text-emerald-900 border border-emerald-300 font-black px-3 py-1 rounded text-xs uppercase tracking-wider">
+                            {homeroomNotes.find(g => g.studentId === selectedStudentId)?.status || 'Naik Kelas'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SIGNATURE SECTION */}
+                  <div className="grid grid-cols-3 text-center text-xs font-sans mt-12 gap-4">
+                    <div>
+                      <p className="mb-14">Mengetahui,<br />Orang Tua/Wali Siswa</p>
+                      <p className="font-bold underline">_________________________</p>
+                    </div>
+                    <div>
+                      <p className="mb-14">Mengetahui,<br />Kepala Madrasah</p>
+                      <p className="font-bold underline">H. Miftah Farid, M.Pd.I.</p>
+                      <p className="text-[10px] text-slate-500">NIP. 197003101995031001</p>
+                    </div>
+                    <div>
+                      <p className="mb-14">Madani, 27 Juni 2026<br />Wali Kelas</p>
+                      <p className="font-bold underline">
+                        {activeHomeroomTeacher ? activeHomeroomTeacher.name : '_________________________'}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        NIP. {activeHomeroomTeacher ? activeHomeroomTeacher.nip : '.........................'}
+                      </p>
+                    </div>
+                  </div>
+
+                </div>
+
+              </div>
+            </div>
+          )}
+
+        </main>
+      </div>
+
+      {/* FOOTER BAR */}
+      <footer className="bg-slate-900 text-slate-400 text-center py-4 border-t border-slate-800 text-xs">
+        <p>&copy; 2026 Si-GuruMTs - Madrasah Tsanawiyah Al-Mukhlis. Semua Hak Cipta Dilindungi Undang-Undang.</p>
+        <p className="text-slate-600 text-[10px] mt-1">Dirancang untuk memudahkan administrasi akreditasi guru & keterbacaan data secara instan.</p>
+      </footer>
+
+    </div>
+  );
+}
